@@ -1,0 +1,5 @@
+# Semgrep ignore patterns
+#
+# These are base64-encoded test fixtures that can match secret regexes.
+models/testdata/word-file-without-vars.docx.b64
+models/testdata/word-file-without-vars.docx.templated.b64

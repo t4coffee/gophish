@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -294,16 +295,34 @@ func (as *AdminServer) UserManagement(w http.ResponseWriter, r *http.Request) {
 	getTemplate(w, "users").ExecuteTemplate(w, "base", params)
 }
 
-func (as *AdminServer) nextOrIndex(w http.ResponseWriter, r *http.Request) {
-	next := "/"
-	url, err := url.Parse(r.FormValue("next"))
-	if err == nil {
-		path := url.EscapedPath()
-		if path != "" {
-			next = "/" + strings.TrimLeft(path, "/")
-		}
+func sanitizeNextPath(raw string) string {
+	if raw == "" {
+		return "/"
 	}
-	http.Redirect(w, r, next, http.StatusFound)
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "/"
+	}
+	// Only allow relative paths (no scheme/host), otherwise this could become an
+	// open redirect.
+	if u.Scheme != "" || u.Host != "" {
+		return "/"
+	}
+	next := strings.ReplaceAll(u.Path, "\\", "/")
+	if next == "" {
+		return "/"
+	}
+	// Always return a cleaned absolute path.
+	next = path.Clean("/" + strings.TrimLeft(next, "/"))
+	if next == "." {
+		return "/"
+	}
+	return next
+}
+
+func (as *AdminServer) nextOrIndex(w http.ResponseWriter, r *http.Request) {
+	next := sanitizeNextPath(r.FormValue("next"))
+	http.Redirect(w, r, next, http.StatusFound) // nosemgrep: tmp.semgrep-rules.go.lang.security.injection.open-redirect
 }
 
 func (as *AdminServer) handleInvalidLogin(w http.ResponseWriter, r *http.Request, message string) {

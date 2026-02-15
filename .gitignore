@@ -29,3 +29,9 @@ gophish_admin.key
 *.exe
 gophish.db*
 gophish
+
+# Security scan artifacts
+semgrep-results*.sarif
+semgrep-results*.json
+semgrep-go-*.json
+trivy-scan-*.txt

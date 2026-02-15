@@ -126,6 +126,7 @@ func (s *SMTP) GetDialer() (mailer.Dialer, error) {
 	dialer := dialer.Dialer()
 	d := gomail.NewWithDialer(dialer, host, port, s.Username, s.Password)
 	d.TLSConfig = &tls.Config{
+		MinVersion:         tls.VersionTLS12,
 		ServerName:         host,
 		InsecureSkipVerify: s.IgnoreCertErrors,
 	}

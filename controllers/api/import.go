@@ -118,6 +118,7 @@ func (as *Server) ImportSite(w http.ResponseWriter, r *http.Request) {
 	tr := &http.Transport{
 		DialContext: restrictedDialer.DialContext,
 		TLSClientConfig: &tls.Config{
+			MinVersion:         tls.VersionTLS12,
 			InsecureSkipVerify: true,
 		},
 	}

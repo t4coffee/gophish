@@ -2,6 +2,7 @@ package models
 
 import (
 	"fmt"
+	template "html/template"
 
 	check "gopkg.in/check.v1"
 )
@@ -40,7 +41,7 @@ func (s *ModelsSuite) TestNewTemplateContext(c *check.C) {
 		From:          "From Address",
 		RId:           r.RId,
 	}
-	expected.Tracker = "<img alt='' style='display: none' src='" + expected.TrackingURL + "'/>"
+	expected.Tracker = template.HTML("<img alt='' style='display: none' src='" + expected.TrackingURL + "'/>") // nosemgrep: tmp.semgrep-rules.go.lang.security.audit.net.formatted-template-string,tmp.semgrep-rules.go.lang.security.audit.xss.unsafe-template-type
 	got, err := NewPhishingTemplateContext(ctx, r.BaseRecipient, r.RId)
 	c.Assert(err, check.Equals, nil)
 	c.Assert(got, check.DeepEquals, expected)

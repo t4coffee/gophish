@@ -283,14 +283,14 @@ func renderPhishResponse(w http.ResponseWriter, r *http.Request, ptx models.Phis
 			return
 		}
 	}
-	// Otherwise, we just need to write out the templated HTML
-	html, err := models.ExecuteTemplate(p.HTML, ptx)
-	if err != nil {
+	// Otherwise, we just need to write out the templated HTML.
+	// Render directly to the ResponseWriter using html/template escaping.
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := models.ExecuteHTMLTemplateToWriter(w, p.HTML, ptx); err != nil {
 		log.Error(err)
 		http.NotFound(w, r)
 		return
 	}
-	w.Write([]byte(html))
 }
 
 // RobotsHandler prevents search engines, etc. from indexing phishing materials
