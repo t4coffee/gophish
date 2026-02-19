@@ -10,36 +10,43 @@ RUN gulp
 
 
 # Build Golang binary
-FROM golang:1.15.2 AS build-golang
+FROM golang:1.23-alpine AS build-golang
+
+# Install git for dependency resolution and gcc for CGO (sqlite3)
+RUN apk add --no-cache git gcc musl-dev
 
 WORKDIR /go/src/github.com/gophish/gophish
 COPY . .
-RUN go get -v && go build -v
+# Use the original goose but disable VCS to avoid git issues
+RUN GONOPROXY=bitbucket.org go mod download
+RUN CGO_CFLAGS="-D_LARGEFILE64_SOURCE" go build -v -o gophish
 
 
 # Runtime container
-FROM debian:stable-slim
+FROM alpine:latest
 
-RUN useradd -m -d /opt/gophish -s /bin/bash app
+RUN adduser -D -h /opt/gophish -s /bin/sh app
 
-RUN apt-get update && \
-	apt-get install --no-install-recommends -y jq libcap2-bin ca-certificates && \
-	apt-get clean && \
-	rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+RUN apk add --no-cache jq libcap ca-certificates
 
 WORKDIR /opt/gophish
-COPY --from=build-golang /go/src/github.com/gophish/gophish/ ./
+COPY --from=build-golang /go/src/github.com/gophish/gophish/gophish ./
+COPY --from=build-golang /go/src/github.com/gophish/gophish/docker/run.sh ./docker/run.sh
+COPY --from=build-golang /go/src/github.com/gophish/gophish/VERSION ./
+RUN echo -n '0.12.1' > VERSION
 COPY --from=build-js /build/static/js/dist/ ./static/js/dist/
 COPY --from=build-js /build/static/css/dist/ ./static/css/dist/
 COPY --from=build-golang /go/src/github.com/gophish/gophish/config.json ./
-RUN chown app. config.json
+COPY --from=build-golang /go/src/github.com/gophish/gophish/db ./db
+RUN chmod +x gophish docker/run.sh
+RUN chown -R app:app /opt/gophish
 
-RUN setcap 'cap_net_bind_service=+ep' /opt/gophish/gophish
+RUN setcap 'cap_net_bind_service=+ep' /opt/gophish/gophish || true
 
 USER app
-RUN sed -i 's/127.0.0.1/0.0.0.0/g' config.json
+RUN sed -i 's/127.0.0.1/0.0.0.0/g' config.json || true
 RUN touch config.json.tmp
 
 EXPOSE 3333 8080 8443 80
 
-CMD ["./docker/run.sh"]
+CMD ["sh", "docker/run.sh"]

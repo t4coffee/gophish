@@ -1,0 +1,49 @@
+# Falco configuration file for Gophish runtime security
+# This configuration focuses on monitoring phishing toolkit security
+
+falco:
+  # Priority level for notifications
+  priority: notice
+  
+  # Syscall buffer size
+  syscall_buffer_size: 8388608
+  
+  # Drop failed exit events
+  drop_failed_exit: false
+  
+  # Rate limiting
+  rate:
+    - rate: 1000
+      time: 60s
+      max_burst: 200
+  
+  # Output formats
+  outputs:
+    - format: json
+      file:
+        enabled: true
+        keep_alive: false
+        filename: /var/log/falco/falco.log
+    - format: json
+      stdout:
+        enabled: true
+
+  # Event sources
+  event_sources:
+    - syscall
+    - k8s_audit
+
+  # Time formats
+  time_format: "%Y-%m-%dT%H:%M:%S.%fZ"
+
+  # Threaded output
+  threaded_output: true
+
+  # Log level
+  log_level: info
+
+  # Notifications
+  notifications:
+    - name: gophish-alerts
+      format: json
+      program: "jq '{\"timestamp\":\".timestamp\",\"rule\":\".rule\",\"priority\":\".priority\",\"output\":\".output}' | curl -X POST -H 'Content-Type: application/json' -d @- http://localhost:8080/webhooks/alerts"

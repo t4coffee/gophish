@@ -1,0 +1,45 @@
+# Falco configuration for macOS (limited functionality)
+# Since macOS doesn't support kernel modules, Falco will run in limited mode
+
+falco:
+  # Priority level for notifications
+  priority: notice
+  
+  # Disable syscall buffer (not available on macOS)
+  syscall_buffer_size: 0
+  
+  # Drop failed exit events
+  drop_failed_exit: false
+  
+  # Rate limiting
+  rate:
+    - rate: 100
+      time: 60s
+      max_burst: 20
+  
+  # Output formats
+  outputs:
+    - format: json
+      file:
+        enabled: true
+        keep_alive: false
+        filename: /var/log/falco/falco.log
+    - format: json
+      stdout:
+        enabled: true
+
+  # Event sources (limited on macOS)
+  event_sources:
+    - syscall
+
+  # Time formats
+  time_format: "%Y-%m-%dT%H:%M:%S.%fZ"
+
+  # Threaded output
+  threaded_output: true
+
+  # Log level
+  log_level: info
+
+  # Disable BPF probe (not available on macOS)
+  disable_bpf: true

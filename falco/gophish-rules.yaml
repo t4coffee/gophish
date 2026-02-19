@@ -1,0 +1,130 @@
+# Custom Falco rules for Gophish runtime security monitoring
+# These rules focus on detecting suspicious activities in a phishing toolkit
+
+- rule: Suspicious Network Connection from Gophish
+  desc: Detect unexpected network connections from Gophish container
+  condition: >
+    (container.name = "gophish-app" and 
+     (fd.type=ipv4 or fd.type=ipv6) and
+     (fd.net != "127.0.0.0/8" and fd.net != "172.16.0.0/12" and fd.net != "10.0.0.0/8") and
+     (proc.name != "gophish" and proc.name != "curl" and proc.name != "wget"))
+  output: >
+    Suspicious network connection detected from Gophish 
+    (container=%container.name user=%user.name command=%proc.cmdline 
+     connection=%fd.name)
+  priority: HIGH
+  tags: [network, gophish, security]
+
+- rule: Gophish Configuration File Modification
+  desc: Detect unauthorized modifications to Gophish configuration
+  condition: >
+    (container.name = "gophish-app" and
+     fd.name contains "config.json" and
+     (evt.type = openat or evt.type = write) and
+     proc.name != "gophish")
+  output: >
+    Gophish configuration file modified 
+    (container=%container.name user=%user.name process=%proc.name file=%fd.name)
+  priority: CRITICAL
+  tags: [file, gophish, configuration]
+
+- rule: Suspicious Process Execution in Gophish
+  desc: Detect unexpected processes running in Gophish container
+  condition: >
+    (container.name = "gophish-app" and
+     proc.name in (bash, sh, zsh, python, perl, nc, netcat, ncat) and
+     proc.pname != "gophish")
+  output: >
+    Suspicious process execution in Gophish container 
+    (container=%container.name user=%user.name process=%proc.name parent=%proc.pname cmdline=%proc.cmdline)
+  priority: HIGH
+  tags: [process, gophish, execution]
+
+- rule: Gophish Database Access Anomaly
+  desc: Detect unusual access patterns to Gophish database
+  condition: >
+    (container.name = "gophish-app" and
+     fd.name contains "gophish.db" and
+     (proc.name != "gophish" and proc.name != "sqlite3"))
+  output: >
+    Unusual database access detected 
+    (container=%container.name user=%user.name process=%proc.name database=%fd.name)
+  priority: MEDIUM
+  tags: [database, gophish, access]
+
+- rule: Gophish SSL Certificate Access
+  desc: Detect access to SSL certificates outside normal operation
+  condition: >
+    (container.name = "gophish-app" and
+     (fd.name contains ".crt" or fd.name contains ".key") and
+     proc.name != "gophish")
+  output: >
+    SSL certificate file accessed 
+    (container=%container.name user=%user.name process=%proc.name file=%fd.name)
+  priority: HIGH
+  tags: [ssl, gophish, certificate]
+
+- rule: Gophish Container Escape Attempt
+  desc: Detect potential container escape attempts
+  condition: >
+    (container.name = "gophish-app" and
+     (proc.name in (chroot, mount, unshare, pivot_root) or
+      proc.cmdline contains "nsenter" or
+      proc.cmdline contains "docker.sock"))
+  output: >
+    Container escape attempt detected 
+    (container=%container.name user=%user.name process=%proc.name cmdline=%proc.cmdline)
+  priority: CRITICAL
+  tags: [container, escape, privilege]
+
+- rule: Gophish Privilege Escalation
+  desc: Detect privilege escalation attempts
+  condition: >
+    (container.name = "gophish-app" and
+     (proc.name in (sudo, su) or
+      proc.cmdline contains "setuid" or
+      proc.cmdline contains "chmod +s"))
+  output: >
+    Privilege escalation attempt detected 
+    (container=%container.name user=%user.name process=%proc.name cmdline=%proc.cmdline)
+  priority: CRITICAL
+  tags: [privilege, escalation, gophish]
+
+- rule: Gophish Email Service Anomaly
+  desc: Detect unusual email service activities
+  condition: >
+    (container.name = "gophish-app" and
+     ((fd.type=ipv4 or fd.type=ipv6) and
+      (fd.sport != 25 and fd.sport != 587 and fd.sport != 465 and fd.sport != 2525) and
+      proc.name != "gophish" and
+      (proc.cmdline contains "mail" or proc.cmdline contains "smtp")))
+  output: >
+    Unusual email service activity detected 
+    (container=%container.name user=%user.name process=%proc.name connection=%fd.name)
+  priority: MEDIUM
+  tags: [email, smtp, gophish]
+
+- rule: Gophish File System Anomaly
+  desc: Detect unusual file system operations
+  condition: >
+    (container.name = "gophish-app" and
+     ((evt.type = unlinkat or evt.type = renameat) and
+      (fd.name contains "/opt/gophish" or fd.name contains "/tmp")) and
+     proc.name != "gophish")
+  output: >
+    File system anomaly detected 
+    (container=%container.name user=%user.name process=%proc.name file=%fd.name operation=%evt.type)
+  priority: MEDIUM
+  tags: [filesystem, gophish, anomaly]
+
+- rule: Gophish Web Shell Detection
+  desc: Detect potential web shell installation
+  condition: >
+    (container.name = "gophish-app" and
+     (proc.name in (php, python, perl, ruby) and
+      (proc.cmdline contains "HTTP" or proc.cmdline contains "GET" or proc.cmdline contains "POST")))
+  output: >
+    Potential web shell activity detected 
+    (container=%container.name user=%user.name process=%proc.name cmdline=%proc.cmdline)
+  priority: HIGH
+  tags: [webshell, gophish, malicious]
