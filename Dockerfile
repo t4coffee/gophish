@@ -38,6 +38,7 @@ COPY --from=build-js /build/static/js/dist/ ./static/js/dist/
 COPY --from=build-js /build/static/css/dist/ ./static/css/dist/
 COPY --from=build-golang /go/src/github.com/gophish/gophish/config.json ./
 COPY --from=build-golang /go/src/github.com/gophish/gophish/db ./db
+COPY --from=build-golang /go/src/github.com/gophish/gophish/templates ./templates
 RUN chmod +x gophish docker/run.sh
 RUN chown -R app:app /opt/gophish
 

@@ -1,0 +1,56 @@
+# Production Dockerfile for GoPhish
+# Hardened for AWS ECS/Fargate deployment
+
+# Minify client side assets (JavaScript)
+FROM node:20-alpine AS build-js
+WORKDIR /build
+COPY package*.json ./
+RUN npm ci --only=production
+COPY . .
+RUN npm install gulp gulp-cli -g && gulp
+
+# Build Golang binary
+FROM golang:1.23-alpine AS build-golang
+RUN apk add --no-cache git gcc musl-dev ca-certificates
+WORKDIR /go/src/github.com/gophish/gophish
+COPY go.mod go.sum ./
+RUN GONOPROXY=bitbucket.org go mod download
+COPY . .
+RUN CGO_CFLAGS="-D_LARGEFILE64_SOURCE" go build -ldflags="-s -w" -v -o gophish
+
+# Runtime container - minimal attack surface
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates jq libcap && \
+    addgroup -g 1000 gophish && \
+    adduser -u 1000 -G gophish -h /opt/gophish -s /bin/sh -D gophish
+
+WORKDIR /opt/gophish
+
+# Copy only necessary files
+COPY --from=build-golang /go/src/github.com/gophish/gophish/gophish ./
+COPY --from=build-golang /go/src/github.com/gophish/gophish/docker/run.sh ./docker/run.sh
+COPY --from=build-golang /go/src/github.com/gophish/gophish/VERSION ./
+COPY --from=build-golang /go/src/github.com/gophish/gophish/config.json ./
+COPY --from=build-golang /go/src/github.com/gophish/gophish/db ./db
+COPY --from=build-golang /go/src/github.com/gophish/gophish/templates ./templates
+COPY --from=build-js /build/static/js/dist/ ./static/js/dist/
+COPY --from=build-js /build/static/css/dist/ ./static/css/dist/
+COPY --from=build-golang /go/src/github.com/gophish/gophish/static/ ./static/
+
+# Security hardening
+RUN chmod +x gophish docker/run.sh && \
+    chown -R gophish:gophish /opt/gophish && \
+    setcap 'cap_net_bind_service=+ep' /opt/gophish/gophish || true
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:3333/login || exit 1
+
+USER gophish
+
+EXPOSE 3333 80 8080
+
+# AWS ECS metadata endpoint for dynamic configuration
+ENV ECS_CONTAINER_METADATA_URI=""
+
+ENTRYPOINT ["sh", "docker/run.sh"]

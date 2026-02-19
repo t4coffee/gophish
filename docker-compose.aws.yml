@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  gophish:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    image: ${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/gophish:latest
+    container_name: gophish-app
+    ports:
+      - "3333:3333"
+      - "80:80"
+    environment:
+      # Database configuration for RDS
+      - DB_NAME=${DB_NAME:-sqlite3}
+      - DB_FILE_PATH=${DB_FILE_PATH:-/data/gophish.db}
+      - ADMIN_LISTEN_URL=0.0.0.0:3333
+      - PHISH_LISTEN_URL=0.0.0.0:80
+      - PHISH_USE_TLS=false
+      - ADMIN_USE_TLS=true
+      - ADMIN_CERT_PATH=/certs/tls.crt
+      - ADMIN_KEY_PATH=/certs/tls.key
+      - CONTACT_ADDRESS=${CONTACT_ADDRESS:-admin@example.com}
+    volumes:
+      # Persistent database storage
+      - gophish-data:/data
+      # SSL certificates from AWS ACM or Secrets Manager
+      - gophish-certs:/certs:ro
+    networks:
+      - gophish-net
+    restart: unless-stopped
+    # Resource limits for ECS
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3333/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  gophish-data:
+    driver: local
+  gophish-certs:
+    driver: local
+
+networks:
+  gophish-net:
+    driver: bridge
