@@ -4,16 +4,17 @@
 # Minify client side assets (JavaScript)
 FROM node:20-alpine AS build-js
 WORKDIR /build
-COPY package*.json ./
-RUN npm ci --only=production
 COPY . .
-RUN npm install gulp gulp-cli -g && gulp
+RUN npm install gulp gulp-cli -g
+RUN npm install --only=dev
+RUN gulp
 
 # Build Golang binary
-FROM golang:1.23-alpine AS build-golang
+FROM golang:1.25.7-alpine AS build-golang
 RUN apk add --no-cache git gcc musl-dev ca-certificates
 WORKDIR /go/src/github.com/gophish/gophish
 COPY go.mod go.sum ./
+RUN go version
 RUN GONOPROXY=bitbucket.org go mod download
 COPY . .
 RUN CGO_CFLAGS="-D_LARGEFILE64_SOURCE" go build -ldflags="-s -w" -v -o gophish

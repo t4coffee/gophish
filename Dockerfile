@@ -10,7 +10,7 @@ RUN gulp
 
 
 # Build Golang binary
-FROM golang:1.23-alpine AS build-golang
+FROM golang:1.25.7-alpine AS build-golang
 
 # Install git for dependency resolution and gcc for CGO (sqlite3)
 RUN apk add --no-cache git gcc musl-dev
@@ -18,6 +18,7 @@ RUN apk add --no-cache git gcc musl-dev
 WORKDIR /go/src/github.com/gophish/gophish
 COPY . .
 # Use the original goose but disable VCS to avoid git issues
+RUN go version
 RUN GONOPROXY=bitbucket.org go mod download
 RUN CGO_CFLAGS="-D_LARGEFILE64_SOURCE" go build -v -o gophish
 
