@@ -1,3 +1,4 @@
+docker/run.sh text eol=lf
 static/api-doc/* linguist-vendored
 static/bootstrap/* linguist-vendored
 static/css/* linguist-vendored
